@@ -1,1 +1,188 @@
-<!doctype html><title>citewise</title>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>citewise</title>
+<style>
+  :root { color-scheme: light dark; --bg: #fafafa; --panel: #fff; --text: #1c1c1c; --muted: #666; --line: #ddd; --accent: #1f5fbf; --error: #b3261e; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #161616; --panel: #212121; --text: #eee; --muted: #aaa; --line: #3a3a3a; --accent: #8ab4f8; --error: #f2b8b5; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+  main { display: grid; grid-template-columns: 280px 1fr; gap: 16px; max-width: 1100px; margin: 0 auto; padding: 16px; min-height: 100vh; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+  section, aside { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; min-width: 0; }
+  h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 14px; margin: 16px 0 8px; }
+  p.hint { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li.doc { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; overflow-wrap: anywhere; }
+  button { font: inherit; cursor: pointer; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; padding: 6px 10px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #chat { display: flex; flex-direction: column; min-height: 70vh; }
+  #messages { flex: 1; overflow-y: auto; }
+  .message { margin-bottom: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .message.user { font-weight: 600; }
+  .error { color: var(--error); font-size: 14px; }
+  .citations { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; white-space: normal; }
+  .citations button { font-size: 13px; padding: 2px 8px; color: var(--accent); }
+  blockquote { margin: 8px 0 0; padding: 8px 12px; border-left: 3px solid var(--accent); font-size: 14px; font-weight: 400; }
+  form { display: flex; gap: 8px; margin-top: 12px; }
+  textarea { flex: 1; font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; resize: vertical; min-width: 0; }
+</style>
+</head>
+<body>
+<main>
+  <aside>
+    <h1>citewise</h1>
+    <p class="hint">Upload documents, then ask questions. Every answer links to its source page.</p>
+    <label for="file">Upload a PDF, TXT or Markdown file (25 MB max)</label>
+    <input id="file" type="file" accept=".pdf,.txt,.md">
+    <p id="upload-status" class="hint" role="status"></p>
+    <h2>Documents</h2>
+    <ul id="documents"></ul>
+  </aside>
+  <section id="chat">
+    <div id="messages" aria-live="polite"></div>
+    <form id="form">
+      <label for="question" hidden>Your question</label>
+      <textarea id="question" rows="2" maxlength="4000" placeholder="Ask about your documents" required></textarea>
+      <button id="send" class="primary">Ask</button>
+    </form>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const MAX_TURNS = 6;
+let history = [];
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+async function errorMessage(response) {
+  try { const { detail } = await response.json(); if (typeof detail === "string") return detail; } catch {}
+  return `Request failed (${response.status}).`;
+}
+
+async function loadDocuments() {
+  const response = await fetch("/documents");
+  const list = $("documents");
+  list.replaceChildren();
+  if (!response.ok) { list.append(element("li", "error", await errorMessage(response))); return; }
+  for (const doc of await response.json()) {
+    const row = element("li", "doc");
+    row.append(element("span", "", `${doc.filename} (${doc.page_count} ${doc.page_count === 1 ? "page" : "pages"})`));
+    const remove = element("button", "", "Delete");
+    remove.setAttribute("aria-label", `Delete ${doc.filename}`);
+    remove.onclick = async () => {
+      const result = await fetch(`/documents/${doc.id}`, { method: "DELETE" });
+      if (!result.ok) $("upload-status").textContent = await errorMessage(result);
+      await loadDocuments();
+    };
+    row.append(remove);
+    list.append(row);
+  }
+}
+
+$("file").onchange = async (event) => {
+  const [file] = event.target.files;
+  if (!file) return;
+  const status = $("upload-status");
+  status.textContent = `Indexing ${file.name}...`;
+  const body = new FormData();
+  body.append("file", file);
+  try {
+    const response = await fetch("/documents", { method: "POST", body });
+    status.textContent = response.ok ? `Added ${file.name}.` : await errorMessage(response);
+  } catch {
+    status.textContent = "Upload failed. Check that the app is still running.";
+  }
+  event.target.value = "";
+  await loadDocuments();
+};
+
+function addCitation(container, citation, seen) {
+  const key = `${citation.chunk_id}:${citation.quote}`;
+  if (seen.has(key)) return;
+  seen.add(key);
+  const button = element("button", "", `${citation.filename}, p. ${citation.page}`);
+  const quote = element("blockquote", "", citation.quote);
+  quote.hidden = true;
+  button.setAttribute("aria-expanded", "false");
+  button.onclick = () => {
+    quote.hidden = !quote.hidden;
+    button.setAttribute("aria-expanded", String(!quote.hidden));
+  };
+  container.buttons.append(button);
+  container.quotes.append(quote);
+}
+
+async function ask(question) {
+  const messages = $("messages");
+  messages.append(element("div", "message user", question));
+  const answer = element("div", "message");
+  const text = element("div");
+  const buttons = element("div", "citations");
+  const quotes = element("div");
+  answer.append(text, buttons, quotes);
+  messages.append(answer);
+
+  const seen = new Set();
+  let reply = "";
+  const showError = (message) => answer.append(element("div", "error", message));
+
+  try {
+    const response = await fetch("/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, history: history.slice(-MAX_TURNS) }),
+    });
+    if (!response.ok) { showError(await errorMessage(response)); return; }
+
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += value;
+      const parts = buffer.split("\n\n");
+      buffer = parts.pop();
+      for (const part of parts) {
+        if (!part.startsWith("data: ")) continue;
+        const event = JSON.parse(part.slice(6));
+        if (event.type === "text") { reply += event.text; text.textContent = reply; }
+        else if (event.type === "citation") addCitation({ buttons, quotes }, event.citation, seen);
+        else if (event.type === "error") showError(event.message);
+      }
+      messages.scrollTop = messages.scrollHeight;
+    }
+  } catch {
+    showError("The connection was lost. The text above is what arrived.");
+  }
+  if (reply) history.push({ role: "user", content: question }, { role: "assistant", content: reply });
+}
+
+$("form").onsubmit = async (event) => {
+  event.preventDefault();
+  const question = $("question").value.trim();
+  if (!question) return;
+  $("question").value = "";
+  $("send").disabled = true;
+  await ask(question);
+  $("send").disabled = false;
+  $("question").focus();
+};
+
+$("question").onkeydown = (event) => {
+  if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("form").requestSubmit(); }
+};
+
+loadDocuments();
+</script>
+</body>
+</html>
