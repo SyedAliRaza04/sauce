@@ -1,0 +1,12 @@
+services:
+  citewise:
+    build: .
+    ports:
+      # Local only: the app has no login, so don't publish it on other interfaces.
+      - "127.0.0.1:8000:8000"
+    env_file: .env
+    volumes:
+      - citewise-data:/data
+
+volumes:
+  citewise-data:
