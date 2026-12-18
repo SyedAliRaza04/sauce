@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 import anthropic
 from fastapi import FastAPI, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -92,6 +93,8 @@ def create_app(settings=None, store=None, embedder=None, client=None) -> FastAPI
                 yield f"data: {json.dumps(event)}\n\n"
 
         return StreamingResponse(events(), media_type="text/event-stream")
+
+    app.mount("/static", StaticFiles(directory=PAGE.parent), name="static")
 
     @app.get("/", include_in_schema=False)
     def page() -> FileResponse:

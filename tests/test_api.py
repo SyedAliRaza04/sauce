@@ -109,6 +109,13 @@ def test_serves_the_page(http):
     assert "text/html" in response.headers["content-type"]
 
 
+def test_serves_the_page_scripts(http):
+    response = http.get("/static/sauce/main.js")
+    assert response.status_code == 200
+    assert "javascript" in response.headers["content-type"]
+    assert http.get("/static/../citewise/config.py").status_code == 404
+
+
 def test_stops_at_startup_without_credentials(store, embedder, monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)

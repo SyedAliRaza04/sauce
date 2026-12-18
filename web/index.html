@@ -3,187 +3,202 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>citewise</title>
+<title>Sauce</title>
+<meta name="description" content="Ask questions about your documents and get answers that cite the source page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
 <style>
-  :root { color-scheme: light dark; --bg: #fafafa; --panel: #fff; --text: #1c1c1c; --muted: #666; --line: #ddd; --accent: #1f5fbf; --error: #b3261e; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #161616; --panel: #212121; --text: #eee; --muted: #aaa; --line: #3a3a3a; --accent: #8ab4f8; --error: #f2b8b5; } }
+  :root {
+    --ink: #0b0614; --night: #15072f; --violet: #6d4aff; --pink: #ff3ea5; --cyan: #00e5ff; --yellow: #ffd400; --text: #f6f1ff; --muted: #b7a8e6;
+    --display: 'Audiowide', system-ui, sans-serif; --body: 'Inter', system-ui, sans-serif;
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
-  main { display: grid; grid-template-columns: 280px 1fr; gap: 16px; max-width: 1100px; margin: 0 auto; padding: 16px; min-height: 100vh; }
-  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
-  section, aside { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; min-width: 0; }
-  h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 14px; margin: 16px 0 8px; }
-  p.hint { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
-  ul { list-style: none; margin: 0; padding: 0; }
-  li.doc { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; overflow-wrap: anywhere; }
-  li.doc button { flex-shrink: 0; overflow-wrap: normal; white-space: nowrap; }
-  button { font: inherit; cursor: pointer; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; padding: 6px 10px; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: var(--panel); }
-  button:disabled { opacity: .5; cursor: default; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  #chat { display: flex; flex-direction: column; min-height: 70vh; }
-  #messages { flex: 1; overflow-y: auto; }
-  .message { margin-bottom: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .message.user { font-weight: 600; }
-  .error { color: var(--error); font-size: 14px; }
-  .citations { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; white-space: normal; }
-  .citations button { font-size: 13px; padding: 2px 8px; color: var(--accent); }
-  blockquote { margin: 8px 0 0; padding: 8px 12px; border-left: 3px solid var(--accent); font-size: 14px; font-weight: 400; }
-  form { display: flex; gap: 8px; margin-top: 12px; }
-  textarea { flex: 1; font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; resize: vertical; min-width: 0; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    color: var(--text); font: 15px/1.5 var(--body);
+    background: radial-gradient(circle at 50% 120%, rgba(255,62,165,.55), transparent 55%), linear-gradient(#0d0326 0%, #2a0b5c 45%, #6d1a7a 80%, #ff3ea5 100%);
+  }
+  /* Synthwave sun behind the city */
+  body::before {
+    content: ""; position: fixed; left: 50%; top: 12vh; width: min(46vh, 420px); aspect-ratio: 1; translate: -50% 0; border-radius: 50%;
+    background: linear-gradient(#ffe66d, #ff7a1a 55%, #ff3ea5);
+    -webkit-mask-image: linear-gradient(#000 50%, transparent 50% 55%, #000 55% 66%, transparent 66% 71%, #000 71% 80%, transparent 80% 85%, #000 85%);
+            mask-image: linear-gradient(#000 50%, transparent 50% 55%, #000 55% 66%, transparent 66% 71%, #000 71% 80%, transparent 80% 85%, #000 85%);
+    filter: drop-shadow(0 0 40px rgba(255,122,26,.8));
+  }
+  button, textarea, summary { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { display: block; }
+  .layer { position: absolute !important; inset: 0; pointer-events: none; }
+
+  /* ---------- HUD ---------- */
+  .hud {
+    position: fixed; inset: 16px 16px auto; z-index: 10; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; pointer-events: none;
+  }
+  .hud > * { pointer-events: auto; }
+  .brand { display: flex; align-items: baseline; gap: 12px; }
+  .logo { font: 34px/1 var(--display); letter-spacing: .04em; text-shadow: 0 0 2px #fff, 0 0 18px var(--cyan), 4px 4px 0 var(--pink); }
+  .tagline { font: 13px var(--display); color: var(--cyan); }
+  .nav { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .nav > button, .menu > summary {
+    list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px;
+    background: rgba(21,7,47,.88); border: 2px solid var(--pink); border-radius: 6px; box-shadow: 4px 4px 0 var(--cyan);
+    font: 13px var(--display); letter-spacing: .03em; transition: transform .15s, box-shadow .15s;
+  }
+  .menu > summary::-webkit-details-marker { display: none; }
+  .nav > button:hover, .menu > summary:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--cyan); }
+  .nav > button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--cyan); }
+  .nav > button[aria-current="true"] { background: var(--pink); color: var(--ink); }
+  kbd { font: 11px var(--body); font-weight: 700; padding: 1px 6px; border-radius: 4px; background: var(--cyan); color: var(--ink); }
+  #doc-count { font: 11px var(--body); font-weight: 700; padding: 1px 7px; border-radius: 99px; background: var(--yellow); color: var(--ink); }
+  .menu { position: relative; }
+  .menu-list {
+    position: absolute; right: 0; top: calc(100% + 10px); width: min(320px, 80vw); max-height: 50vh; overflow: auto; padding: 8px;
+    background: var(--night); border: 2px solid var(--cyan); border-radius: 8px; box-shadow: 5px 5px 0 var(--pink);
+  }
+  .menu-item { display: block; width: 100%; text-align: left; padding: 8px 10px; border: 0; border-radius: 6px; background: none; cursor: pointer; overflow-wrap: anywhere; }
+  .menu-item:hover, .menu-item:focus-visible { background: rgba(0,229,255,.15); }
+  .menu-empty { margin: 6px 10px; color: var(--muted); }
+
+  /* ---------- toasts and boot ---------- */
+  .toasts { position: fixed; left: 16px; bottom: 16px; z-index: 10; display: grid; gap: 8px; max-width: min(420px, calc(100vw - 32px)); }
+  .toast { padding: 10px 14px; background: var(--night); border: 2px solid var(--cyan); border-radius: 6px; box-shadow: 4px 4px 0 var(--pink); animation: pop .4s cubic-bezier(.34,1.8,.5,1); transition: opacity .4s, translate .4s; }
+  .toast.error { border-color: #ff5577; box-shadow: 4px 4px 0 #ff5577; }
+  .toast.out { opacity: 0; translate: -20px 0; }
+  @keyframes pop { from { transform: scale(.6) rotate(-3deg); opacity: 0; } }
+  .boot { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: #0d0326; font: 22px var(--display); color: var(--cyan); letter-spacing: .1em; text-shadow: 0 0 18px var(--cyan); transition: opacity .8s; }
+  .boot.done { opacity: 0; pointer-events: none; }
+
+  /* ---------- the billboard (a panel in the 3D world) ---------- */
+  .board {
+    width: 860px; height: 520px; padding: 26px 30px; display: flex; flex-direction: column; gap: 14px; pointer-events: auto; backface-visibility: hidden;
+    background: linear-gradient(160deg, rgba(25,9,58,.97), rgba(10,4,28,.97)); border: 4px solid var(--cyan); border-radius: 14px;
+    box-shadow: inset 0 0 60px rgba(0,229,255,.12); font-size: 21px; line-height: 1.55;
+  }
+  .board-head { display: flex; align-items: center; gap: 10px; font: 16px var(--display); letter-spacing: .12em; color: var(--cyan); }
+  .live { width: 12px; height: 12px; border-radius: 50%; background: var(--pink); box-shadow: 0 0 12px var(--pink); animation: blink 1.2s steps(2) infinite; }
+  .board[data-tone="search"] .live { background: var(--yellow); box-shadow: 0 0 12px var(--yellow); animation-duration: .4s; }
+  .board[data-tone="done"] .live { background: #7cff6b; box-shadow: 0 0 12px #7cff6b; animation: none; }
+  .board[data-tone="error"] .board-head { color: #ff5577; }
+  @keyframes blink { 50% { opacity: .25; } }
+  .board-q { margin: 0; font: 24px/1.3 var(--display); color: var(--yellow); }
+  .board-a { flex: 1; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; scrollbar-color: var(--pink) transparent; }
+  .board-error { color: #ff7799; margin: 10px 0 0; white-space: normal; }
+  .chip {
+    display: inline-grid; place-items: center; min-width: 30px; height: 30px; margin: 0 4px; padding: 0 8px; vertical-align: 2px; cursor: pointer;
+    background: var(--cyan); color: var(--ink); border: 0; border-radius: 5px; transform: skew(-8deg); font: 700 15px var(--body);
+    box-shadow: 0 0 14px rgba(0,229,255,.7); transition: transform .2s cubic-bezier(.34,1.8,.5,1), background .2s;
+  }
+  .chip:hover, .chip:focus-visible { transform: skew(-8deg) scale(1.2); background: var(--yellow); }
+  .board-sources { display: flex; flex-wrap: wrap; gap: 8px; }
+  .source { cursor: pointer; padding: 6px 12px; font: 14px var(--body); background: rgba(255,62,165,.15); border: 2px solid var(--pink); border-radius: 6px; transition: background .2s, transform .2s; }
+  .source:hover, .source:focus-visible { background: var(--pink); color: var(--ink); transform: translateY(-2px); }
+  .glitch { animation: glitch .6s steps(6); }
+  @keyframes glitch { 20% { translate: -8px 2px; filter: hue-rotate(90deg); } 40% { translate: 6px -3px; } 60% { translate: -3px 0; filter: hue-rotate(-60deg); } 80% { translate: 4px 2px; } }
+
+  /* ---------- the terminal at the Sauce Tower (a panel in the 3D world) ---------- */
+  .terminal {
+    width: 460px; padding: 18px; display: grid; gap: 10px; pointer-events: auto; backface-visibility: hidden;
+    background: rgba(10,4,28,.96); border: 3px solid var(--pink); border-radius: 10px; box-shadow: 8px 8px 0 var(--cyan);
+  }
+  .terminal label { font: 14px var(--display); color: var(--cyan); letter-spacing: .1em; }
+  .terminal textarea {
+    width: 100%; min-height: 72px; resize: none; padding: 10px 12px; font-size: 16px; color: var(--text);
+    background: #05010f; border: 2px solid #3a2380; border-radius: 6px; caret-color: var(--yellow);
+  }
+  .terminal textarea:focus { border-color: var(--cyan); outline: none; box-shadow: 0 0 0 3px rgba(0,229,255,.25); }
+  .term-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .term-hint { font-size: 12px; color: var(--muted); }
+
+  /* ---------- buttons inside the city ---------- */
+  .btn { cursor: pointer; padding: 7px 14px; font: 13px var(--display); background: var(--night); border: 2px solid var(--cyan); border-radius: 6px; box-shadow: 3px 3px 0 var(--pink); transition: transform .15s, box-shadow .15s; }
+  .btn:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--pink); }
+  .btn:disabled { opacity: .5; cursor: progress; transform: none; }
+  .btn.primary { background: var(--pink); color: var(--ink); border-color: var(--ink); box-shadow: 3px 3px 0 var(--cyan); }
+  .btn.danger { border-color: #ff5577; box-shadow: 3px 3px 0 #ff5577; }
+
+  /* ---------- labels that follow things in the city ---------- */
+  .tower-sign { font: 20px var(--display); color: #fff; letter-spacing: .1em; text-shadow: 0 0 10px var(--pink), 0 0 22px var(--pink); transition: transform .25s; }
+  .tower-sign.lit { transform: scale(1.2); }
+  .dock-sign {
+    pointer-events: auto; cursor: pointer; padding: 8px 14px; font: 14px var(--display); color: var(--ink); background: var(--yellow);
+    border: 3px solid var(--ink); border-radius: 8px; box-shadow: 4px 4px 0 var(--pink); animation: bob 2.4s ease-in-out infinite; transition: transform .2s;
+  }
+  .dock-sign.lit { transform: scale(1.15); background: var(--cyan); }
+  @keyframes bob { 50% { translate: 0 -6px; } }
+  .dock-note { max-width: 240px; text-align: center; font-size: 13px; color: #fff; text-shadow: 0 1px 3px #000; }
+  .dock-note:not(:empty) { padding: 6px 10px; background: rgba(21,7,47,.85); border: 2px solid var(--cyan); border-radius: 6px; }
+  .dock-note.error { border-color: #ff5577; color: #ffd0da; }
+  .tower-tag { display: grid; gap: 2px; padding: 6px 10px; max-width: 220px; font-size: 12px; background: rgba(21,7,47,.9); border: 2px solid var(--cyan); border-radius: 6px; opacity: 0; transform: translateY(8px) scale(.8); transition: opacity .2s, transform .35s cubic-bezier(.34,1.8,.5,1); }
+  .tower-tag.on { opacity: 1; transform: none; }
+  .tower-tag strong { overflow-wrap: anywhere; }
+  .tower-tag span { color: var(--muted); }
+  .tower-card {
+    pointer-events: auto; display: grid; gap: 8px; width: min(340px, 80vw); padding: 14px 16px; margin-bottom: 40px;
+    background: var(--night); border: 3px solid var(--yellow); border-radius: 10px; box-shadow: 6px 6px 0 var(--pink); animation: pop .45s cubic-bezier(.34,1.8,.5,1);
+  }
+  .tower-card[hidden] { display: none; }
+  .card-title { overflow-wrap: anywhere; font-size: 15px; }
+  .card-meta { color: var(--muted); font-size: 13px; }
+  .card-quote { margin: 0; padding: 10px 12px; max-height: 220px; overflow: auto; font-size: 14px; background: rgba(0,229,255,.08); border-left: 3px solid var(--cyan); white-space: pre-wrap; user-select: text; }
+  .card-actions { display: flex; gap: 8px; }
+  .plane-tag { max-width: 220px; padding: 4px 8px; font-size: 12px; background: rgba(21,7,47,.9); border: 2px solid var(--yellow); border-radius: 6px; opacity: 0; transition: opacity .2s; overflow-wrap: anywhere; }
+  .plane-tag.on { opacity: 1; }
+
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  @media (max-width: 760px) {
+    .tagline, kbd { display: none; }
+    .logo { font-size: 26px; }
+    .nav > button, .menu > summary { padding: 7px 10px; font-size: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <aside>
-    <h1>citewise</h1>
-    <p class="hint">Upload documents, then ask questions. Every answer links to its source page.</p>
-    <label for="file">Upload a PDF, TXT or Markdown file (25 MB max)</label>
-    <input id="file" type="file" accept=".pdf,.txt,.md">
-    <p id="upload-status" class="hint" role="status"></p>
-    <h2>Documents</h2>
-    <ul id="documents"></ul>
-  </aside>
-  <section id="chat">
-    <div id="messages" aria-live="polite"></div>
-    <form id="form">
-      <label for="question" hidden>Your question</label>
-      <textarea id="question" rows="2" maxlength="4000" placeholder="Ask about your documents" required></textarea>
-      <button id="send" class="primary">Ask</button>
-    </form>
-  </section>
-</main>
-<script>
-const $ = (id) => document.getElementById(id);
-const MAX_TURNS = 6;
-let history = [];
+<div id="stage" aria-hidden="false"></div>
 
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
+<header class="hud">
+  <div class="brand"><span class="logo">SAUCE</span><span class="tagline">answers with the sauce</span></div>
+  <nav class="nav" aria-label="Places in the city">
+    <button type="button" data-go="overview"><kbd>1</kbd> City</button>
+    <button type="button" data-go="dock"><kbd>2</kbd> Upload</button>
+    <button type="button" data-go="ask"><kbd>3</kbd> Ask</button>
+    <button type="button" data-go="answer"><kbd>4</kbd> Answer</button>
+    <details class="menu" id="docs-menu"><summary>Documents <span id="doc-count">0</span></summary><div class="menu-list" id="docs-list"></div></details>
+    <details class="menu" id="history-menu"><summary>History</summary><div class="menu-list" id="history-list"><p class="menu-empty">No questions yet.</p></div></details>
+  </nav>
+</header>
 
-async function errorMessage(response) {
-  try { const { detail } = await response.json(); if (typeof detail === "string") return detail; } catch {}
-  return `Request failed (${response.status}).`;
-}
+<form class="terminal" id="terminal">
+  <label for="question">ASK THE CITY</label>
+  <textarea id="question" maxlength="4000" required placeholder="What do you want to know about your documents?"></textarea>
+  <div class="term-row"><span class="term-hint">Enter to ask · Shift+Enter for a new line</span><button class="btn primary" id="ask-btn">Ask</button></div>
+</form>
 
-async function loadDocuments() {
-  const response = await fetch("/documents");
-  const list = $("documents");
-  list.replaceChildren();
-  if (!response.ok) { list.append(element("li", "error", await errorMessage(response))); return; }
-  for (const doc of await response.json()) {
-    const row = element("li", "doc");
-    row.append(element("span", "", `${doc.filename} (${doc.page_count} ${doc.page_count === 1 ? "page" : "pages"})`));
-    const remove = element("button", "", "Delete");
-    remove.setAttribute("aria-label", `Delete ${doc.filename}`);
-    remove.onclick = async () => {
-      const result = await fetch(`/documents/${doc.id}`, { method: "DELETE" });
-      if (!result.ok) $("upload-status").textContent = await errorMessage(result);
-      await loadDocuments();
-    };
-    row.append(remove);
-    list.append(row);
-  }
-}
+<section class="board" id="board" aria-label="Answer billboard">
+  <div class="board-head"><span class="live" aria-hidden="true"></span><span id="board-status">STANDING BY</span></div>
+  <p class="board-q" id="board-q">Ask a question at the Sauce Tower and the answer is broadcast here.</p>
+  <div class="board-a" id="board-a" aria-live="polite"></div>
+  <div class="board-sources" id="board-sources" aria-label="Sources"></div>
+</section>
 
-$("file").onchange = async (event) => {
-  const [file] = event.target.files;
-  if (!file) return;
-  const status = $("upload-status");
-  status.textContent = `Indexing ${file.name}...`;
-  const body = new FormData();
-  body.append("file", file);
-  try {
-    const response = await fetch("/documents", { method: "POST", body });
-    status.textContent = response.ok ? `Added ${file.name}.` : await errorMessage(response);
-  } catch {
-    status.textContent = "Upload failed. Check that the app is still running.";
-  }
-  event.target.value = "";
-  await loadDocuments();
-};
+<input type="file" id="file" accept=".pdf,.txt,.md" multiple hidden>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<p class="sr-only">Keyboard: 1 city view, 2 upload, 3 or slash to ask, 4 answer, Escape to return to the city.</p>
+<div class="boot" id="boot">BUILDING THE CITY…</div>
 
-function addCitation(container, citation, seen) {
-  const key = `${citation.chunk_id}:${citation.quote}`;
-  if (seen.has(key)) return;
-  seen.add(key);
-  const button = element("button", "", `${citation.filename}, p. ${citation.page}`);
-  const quote = element("blockquote", "", citation.quote);
-  quote.hidden = true;
-  button.setAttribute("aria-expanded", "false");
-  button.onclick = () => {
-    quote.hidden = !quote.hidden;
-    button.setAttribute("aria-expanded", String(!quote.hidden));
-  };
-  container.buttons.append(button);
-  container.quotes.append(quote);
-}
-
-async function ask(question) {
-  const messages = $("messages");
-  messages.append(element("div", "message user", question));
-  const answer = element("div", "message");
-  const text = element("div");
-  const buttons = element("div", "citations");
-  const quotes = element("div");
-  answer.append(text, buttons, quotes);
-  messages.append(answer);
-
-  const seen = new Set();
-  let reply = "";
-  const showError = (message) => answer.append(element("div", "error", message));
-
-  try {
-    const response = await fetch("/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question, history: history.slice(-MAX_TURNS) }),
-    });
-    if (!response.ok) { showError(await errorMessage(response)); return; }
-
-    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-    let buffer = "";
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += value;
-      const parts = buffer.split("\n\n");
-      buffer = parts.pop();
-      for (const part of parts) {
-        if (!part.startsWith("data: ")) continue;
-        const event = JSON.parse(part.slice(6));
-        if (event.type === "text") { reply += event.text; text.textContent = reply; }
-        else if (event.type === "citation") addCitation({ buttons, quotes }, event.citation, seen);
-        else if (event.type === "error") showError(event.message);
-      }
-      messages.scrollTop = messages.scrollHeight;
-    }
-  } catch {
-    showError("The connection was lost. The text above is what arrived.");
-  }
-  if (reply) history.push({ role: "user", content: question }, { role: "assistant", content: reply });
-}
-
-$("form").onsubmit = async (event) => {
-  event.preventDefault();
-  const question = $("question").value.trim();
-  if (!question) return;
-  $("question").value = "";
-  $("send").disabled = true;
-  await ask(question);
-  $("send").disabled = false;
-  $("question").focus();
-};
-
-$("question").onkeydown = (event) => {
-  if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("form").requestSubmit(); }
-};
-
-loadDocuments();
-</script>
+<script type="module" src="/static/sauce/main.js"></script>
 </body>
 </html>
