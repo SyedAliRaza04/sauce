@@ -11,7 +11,7 @@
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 ![Unit tests](https://img.shields.io/badge/unit%20tests-75%20passing-2E7D32)
 
-[Features](#features) · [Quick start](#quick-start) · [Architecture](#architecture) · [API](#api-reference) · [Security](#security-model) · [Project status](#project-status)
+[Features](#features) · [Quick start](#quick-start) · [Architecture](#architecture) · [Code map](https://gitdiagram.com/SyedAliRaza04/citewise) · [API](#api-reference) · [Security](#security-model) · [Project status](#project-status)
 
 ![The citewise interface with two sample documents indexed and a question ready to send](docs/images/citewise-ui.jpg)
 
@@ -63,6 +63,89 @@ Open <http://localhost:8000>. Interactive API docs are at <http://localhost:8000
 > citewise has no login and is built for local, single-user use. Docker publishes it on `127.0.0.1` only. Don't expose it on a public network as is.
 
 ## Architecture
+
+### Code map
+
+Generated with [GitDiagram](https://gitdiagram.com/SyedAliRaza04/citewise). Open the [interactive version](https://gitdiagram.com/SyedAliRaza04/citewise) to click through to each file.
+
+```mermaid
+flowchart TD
+
+subgraph group_interface["User interface"]
+  node_web_page["Web page<br/>[index.html]"]
+end
+
+subgraph group_api["API and configuration"]
+  node_api_routes["API routes<br/>[api.py]"]
+  node_settings["Settings<br/>[config.py]"]
+end
+
+subgraph group_indexing["Document indexing"]
+  node_file_ingest["File extraction<br/>[ingest.py]"]
+  node_chunking["Page chunking<br/>[chunking.py]"]
+  node_embeddings["Local embeddings<br/>[embed.py]"]
+  node_storage["Document storage<br/>[store.py]"]
+  node_sqlite[("SQLite index")]
+end
+
+subgraph group_answers["Retrieval and answers"]
+  node_answer_pipeline["Answer pipeline<br/>[answer.py]"]
+  node_hybrid_search["Hybrid search<br/>[search.py]"]
+end
+
+subgraph group_evaluation["Evaluation"]
+  node_eval_runner["Evaluation runner<br/>[__main__.py]"]
+  node_eval_cases["Evaluation cases<br/>[dataset.py]"]
+end
+
+node_user(("User"))
+node_api_client(("API client"))
+node_claude["Claude API"]
+
+node_user -->|"uses"| node_web_page
+node_web_page -->|"sends requests"| node_api_routes
+node_api_client -->|"calls"| node_api_routes
+node_api_routes -->|"loads"| node_settings
+node_api_routes -->|"extracts pages"| node_file_ingest
+node_api_routes -->|"chunks pages"| node_chunking
+node_api_routes -->|"embeds passages"| node_embeddings
+node_api_routes -->|"manages documents"| node_storage
+node_chunking -->|"uses pages"| node_file_ingest
+node_storage -->|"reads and writes"| node_sqlite
+node_api_routes -->|"streams answers"| node_answer_pipeline
+node_answer_pipeline -->|"searches"| node_hybrid_search
+node_hybrid_search -->|"embeds query"| node_embeddings
+node_hybrid_search -->|"retrieves chunks"| node_storage
+node_answer_pipeline -->|"rewrites and streams"| node_claude
+node_eval_runner -->|"loads cases"| node_eval_cases
+node_eval_runner -->|"indexes samples"| node_file_ingest
+node_eval_runner -->|"checks answers"| node_answer_pipeline
+
+click node_web_page "https://github.com/syedaliraza04/citewise/blob/main/web/index.html"
+click node_api_routes "https://github.com/syedaliraza04/citewise/blob/main/citewise/api.py"
+click node_settings "https://github.com/syedaliraza04/citewise/blob/main/citewise/config.py"
+click node_file_ingest "https://github.com/syedaliraza04/citewise/blob/main/citewise/ingest.py"
+click node_chunking "https://github.com/syedaliraza04/citewise/blob/main/citewise/chunking.py"
+click node_embeddings "https://github.com/syedaliraza04/citewise/blob/main/citewise/embed.py"
+click node_storage "https://github.com/syedaliraza04/citewise/blob/main/citewise/store.py"
+click node_answer_pipeline "https://github.com/syedaliraza04/citewise/blob/main/citewise/answer.py"
+click node_hybrid_search "https://github.com/syedaliraza04/citewise/blob/main/citewise/search.py"
+click node_eval_runner "https://github.com/syedaliraza04/citewise/blob/main/evals/__main__.py"
+click node_eval_cases "https://github.com/syedaliraza04/citewise/blob/main/evals/dataset.py"
+
+classDef toneNeutral fill:#f8fafc,stroke:#334155,stroke-width:1.5px,color:#0f172a
+classDef toneBlue fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
+classDef toneAmber fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#78350f
+classDef toneMint fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
+classDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
+classDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
+classDef toneTeal fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a
+class node_web_page,node_user,node_api_client toneBlue
+class node_api_routes,node_settings toneAmber
+class node_file_ingest,node_chunking,node_embeddings,node_storage,node_sqlite,node_claude toneMint
+class node_answer_pipeline,node_hybrid_search toneRose
+class node_eval_runner,node_eval_cases toneIndigo
+```
 
 ### System overview
 
