@@ -121,3 +121,14 @@ def test_stops_at_startup_without_credentials(store, embedder, monkeypatch):
     monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
     with pytest.raises(SystemExit, match="ANTHROPIC_API_KEY"):
         create_app(Settings(), store, embedder)
+
+
+def test_ollama_needs_no_api_key(store, embedder, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
+    assert create_app(Settings(provider="ollama"), store, embedder)
+
+
+def test_rejects_an_unknown_provider(store, embedder):
+    with pytest.raises(SystemExit, match="CITEWISE_PROVIDER"):
+        create_app(Settings(provider="gpt"), store, embedder)

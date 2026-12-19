@@ -1,6 +1,8 @@
 import os
 from dataclasses import dataclass
 
+OLLAMA_DEFAULT_MODEL = "qwen2.5:7b-instruct"
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -8,12 +10,18 @@ class Settings:
     model: str = "claude-opus-5-5"
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     min_similarity: float = 0.25
+    provider: str = "anthropic"
+    ollama_url: str = "http://localhost:11434"
 
     @classmethod
     def from_env(cls) -> "Settings":
+        provider = os.environ.get("CITEWISE_PROVIDER", cls.provider).strip().lower()
+        default_model = OLLAMA_DEFAULT_MODEL if provider == "ollama" else cls.model
         return cls(
             db_path=os.environ.get("CITEWISE_DB", cls.db_path),
-            model=os.environ.get("CITEWISE_MODEL", cls.model),
+            model=os.environ.get("CITEWISE_MODEL", default_model),
             embedding_model=os.environ.get("CITEWISE_EMBEDDING_MODEL", cls.embedding_model),
             min_similarity=float(os.environ.get("CITEWISE_MIN_SIMILARITY", cls.min_similarity)),
+            provider=provider,
+            ollama_url=os.environ.get("CITEWISE_OLLAMA_URL", cls.ollama_url),
         )

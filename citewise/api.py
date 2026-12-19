@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 import anthropic
+import httpx
 from fastapi import FastAPI, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -32,15 +33,20 @@ class ChatRequest(BaseModel):
     history: Annotated[list[Turn], Field(max_length=20)] = []
 
 
-def _build_client() -> anthropic.AsyncAnthropic:
+def _build_client(settings: Settings):
+    if settings.provider == "ollama":
+        # Local models can take a while to load on the first request.
+        return httpx.AsyncClient(base_url=settings.ollama_url, timeout=httpx.Timeout(300, connect=5))
+    if settings.provider != "anthropic":
+        raise SystemExit(f"CITEWISE_PROVIDER must be anthropic or ollama, not {settings.provider!r}.")
     if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
-        raise SystemExit("ANTHROPIC_API_KEY is not set. Copy .env.example to .env and add your key.")
+        raise SystemExit("ANTHROPIC_API_KEY is not set. Copy .env.example to .env and add your key, or set CITEWISE_PROVIDER=ollama.")
     return anthropic.AsyncAnthropic(max_retries=4)
 
 
 def create_app(settings=None, store=None, embedder=None, client=None) -> FastAPI:
     settings = settings or Settings.from_env()
-    client = client or _build_client()
+    client = client or _build_client(settings)
     store = store or Store(settings.db_path)
     embedder = embedder or FastEmbedder(settings.embedding_model)
 
