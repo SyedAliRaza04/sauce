@@ -327,6 +327,8 @@ $('terminal').addEventListener('submit', event => {
   const question = $('question').value.trim();
   if (!question) return;
   $('question').value = '';
+  // The camera leaves the terminal, so let the number keys move between stops again.
+  $('question').blur();
   ask(question);
 });
 $('question').addEventListener('keydown', event => {

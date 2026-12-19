@@ -347,8 +347,8 @@ export function createAnswerBuilding(world, index, element, { onClick }) {
     },
     setFocus(on) { element.classList.toggle('dim', !on); },
     view() {
-      const d = world.frameDistance(6.4, 5.6, 1.3);
-      return { pos: new THREE.Vector3(spot.x, WINDOW_Y + .4, spot.z + 1.6 + d), look: new THREE.Vector3(spot.x, WINDOW_Y, spot.z) };
+      const d = world.frameDistance(9, 9.5, 1.15);
+      return { pos: new THREE.Vector3(spot.x, WINDOW_Y + .6, spot.z + 1.6 + d), look: new THREE.Vector3(spot.x, WINDOW_Y + .4, spot.z) };
     },
   };
 }

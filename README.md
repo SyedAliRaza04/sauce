@@ -14,9 +14,9 @@
 
 [The city](#the-city) · [Features](#features) · [Quick start](#quick-start) · [Architecture](#architecture) · [Code map](https://gitdiagram.com/SyedAliRaza04/citewise) · [API](#api-reference) · [Security](#security-model) · [Project status](#project-status)
 
-![The Sauce city: the Sauce Tower against a synthwave sun, the answer billboard, document towers and the loading dock](docs/images/sauce-city.jpg)
+![The Sauce city: the Upload depot on the left, the Ask tower and its terminal in the centre, and an answer building on the right, joined by a colour-coded road](docs/images/sauce-city.jpg)
 
-<sub>The Sauce city with three public-domain sample documents indexed as towers.</sub>
+<sub>One road, three stops: 1 Ask, 2 Upload, 3 Answers. Documents rise as buildings behind the Upload depot.</sub>
 
 </div>
 
@@ -44,6 +44,10 @@ The city is built so you always know where you are and what comes next. One road
 | **Revisit an answer** | Every answer keeps its own building on the avenue. Click one, or pick it from **History**. |
 | **Manage documents** | Click a document's building, or pick it from **Documents**, to see its pages and passages. **Demolish** asks for a second click, then the building crumbles. |
 | **Errors** | A rejected file bounces off the depot. A failed answer shows **SIGNAL LOST** on its window. |
+
+![An answer building's window: "All warfare is based on deception", with a citation chip and a source button for The Art of War, page 28](docs/images/sauce-answer.jpg)
+
+<sub>An answer from a local model (`qwen2.5:7b-instruct` through Ollama), cited to <em>The Art of War</em>, page 28.</sub>
 
 Only one stop is in focus at a time. A glowing ring on the road marks it, the step bar at the top highlights it, and the other stops dim. The camera only moves to follow what you just did.
 
@@ -455,7 +459,7 @@ The suite asks 21 questions over the documents in [`evals/docs`](evals/docs), wi
 |---|---|
 | Unit tests | ✅ 87 passing |
 | Local embedding model | ✅ Checked with the real model |
-| 3D interface: upload, tower building, demolish, asking, citations, errors, phone layout | ✅ Checked in a browser, with the answer stream faked in the test tab |
+| 3D interface: upload, document buildings, demolish, asking, answer buildings, citations, errors, phone layout | ✅ Checked in a browser, with real answers from a local model |
 | Answers from the live Claude API | ⏳ Not yet run |
 | Answers from a local Ollama model | ✅ Checked with `qwen2.5:7b-instruct`: cited answers, follow-ups and "not covered" |
 | Eval suite results | ⏳ Not yet run |
