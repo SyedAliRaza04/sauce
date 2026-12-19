@@ -10,7 +10,7 @@
 ![Claude API](https://img.shields.io/badge/Claude-Citations%20API-D97757)
 ![three.js](https://img.shields.io/badge/three.js-0.170-000000?logo=threedotjs&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
-![Unit tests](https://img.shields.io/badge/unit%20tests-76%20passing-2E7D32)
+![Unit tests](https://img.shields.io/badge/unit%20tests-87%20passing-2E7D32)
 
 [The city](#the-city) · [Features](#features) · [Quick start](#quick-start) · [Architecture](#architecture) · [Code map](https://gitdiagram.com/SyedAliRaza04/citewise) · [API](#api-reference) · [Security](#security-model) · [Project status](#project-status)
 
@@ -24,24 +24,30 @@
 
 Sauce is a retrieval-augmented generation (RAG) chatbot for your own files. Upload a PDF, TXT or Markdown file, ask a question, and get a streamed answer with a citation for each claim. Click a citation to see the document, the page and the source passage. If the documents don't cover the question, Sauce says so instead of guessing.
 
-The interface is an interactive, cel-shaded 3D city. Every feature is a place you fly to: your documents are towers, uploads land at a loading dock, questions go to the Sauce Tower, and answers are broadcast on a giant billboard. The name comes from the slang “what's the sauce?”, meaning “what's your source?”.
+The interface is an interactive, cel-shaded 3D city. It's laid out as one road with three stops: the **Ask** tower, where you start, the **Upload** depot, and **Answer Avenue**, where every question builds a new building with the answer in its window. Your documents become buildings in the library district behind the depot. The name comes from the slang “what's the sauce?”, meaning “what's your source?”.
 
 The retrieval pipeline is written directly in this repo, with no LLM framework. It runs in one container, stores everything in one SQLite file, and needs one API key.
 
 ## The city
 
-| Feature | Where it lives in the city |
-|---|---|
-| **Upload a document** | Drop a file anywhere and the camera flies to the **loading dock**. A crate lands on the pad while it's indexed, then flies off as a new tower rises. |
-| **Your documents** | The **skyline**. Each tower is one document, taller for more pages. Click one to see its name, pages and passages. |
-| **Delete a document** | **Demolish** it from the tower's card, with a second click to confirm. The tower crumbles into blocks. |
-| **Ask a question** | The terminal at the base of the **Sauce Tower**. While it searches, the dish spins, a beam fires and a scanner drone sweeps the city. |
-| **Read the answer** | It streams onto the **billboard**, with a numbered chip wherever a source is cited. |
-| **Check a source** | Hover a chip to spotlight its tower. Click it to fly there and read the exact quote. |
-| **Past questions** | **Paper planes** circle the city. Click one, or use the History menu, to reopen that answer. |
-| **Errors** | A rejected file bounces off the dock. A failed answer shows **SIGNAL LOST** on the billboard. |
+The city is built so you always know where you are and what comes next. One road joins three stops, each with its own colour:
 
-Keys `1` to `4` jump between the city, the dock, the Sauce Tower and the billboard. `/` opens the terminal, and `Escape` returns to the city. Every place can also be reached from the menu at the top.
+| Step | Stop | What happens there |
+|---|---|---|
+| **1 · Ask** (pink) | The **Ask tower**, where Sauce opens | Type a question into the terminal at its base. Until you've added a document, the terminal points you to Upload instead. |
+| **2 · Upload** (yellow) | The **Upload depot** | Drop a file anywhere and the camera goes there. A crate lands on the pad while the file is indexed, then a new building rises in the library district behind the depot. After your first document, Sauce takes you back to Ask. |
+| **3 · Answers** (cyan) | **Answer Avenue** | Asking fires a light down the road, and a new answer building rises to meet it. The answer streams onto its window, with a numbered chip wherever a source is cited. |
+
+| Action | How |
+|---|---|
+| **Check a source** | Hover a chip to spotlight its document's building. Click it to fly there and read the exact quote, then use **Back to answer**. |
+| **Revisit an answer** | Every answer keeps its own building on the avenue. Click one, or pick it from **History**. |
+| **Manage documents** | Click a document's building, or pick it from **Documents**, to see its pages and passages. **Demolish** asks for a second click, then the building crumbles. |
+| **Errors** | A rejected file bounces off the depot. A failed answer shows **SIGNAL LOST** on its window. |
+
+Only one stop is in focus at a time. A glowing ring on the road marks it, the step bar at the top highlights it, and the other stops dim. The camera only moves to follow what you just did.
+
+Keys: `1` or `/` for Ask, `2` for Upload, `3` for the latest answer, and `Escape` to return to Ask.
 
 ## Features
 
@@ -55,6 +61,7 @@ Keys `1` to `4` jump between the city, the dock, the Sauce Tower and the billboa
 | | Rank fusion | Reciprocal rank fusion merges the two rankings |
 | | Local embeddings | `BAAI/bge-small-en-v1.5` runs on your machine through ONNX, with no embedding API |
 | **Answers** | Streaming | Replies arrive over server-sent events |
+| | Claude or a local model | Answers come from Claude, or from a local Ollama model with no API key |
 | | Verifiable citations | Page numbers come from Sauce's own records, not from model text |
 | | Follow-up questions | Follow-ups are rewritten to stand alone before searching |
 | | "Not covered" replies | With no relevant match, Sauce says so and skips the model call |
@@ -63,7 +70,7 @@ Keys `1` to `4` jump between the city, the dock, the Sauce Tower and the billboa
 | | Readable panels | Answers and quotes are real text placed in the 3D world, so they stay sharp and can be selected and copied |
 | | Keyboard, phone and reduced motion | Shortcut keys and a menu reach every place, it works on a phone screen, and it respects reduced-motion settings |
 | | REST API | Documented endpoints with interactive docs at `/docs` |
-| **Quality** | Unit tests | 76 tests that need no API key or network |
+| **Quality** | Unit tests | 87 tests that need no API key or network |
 | | Eval suite | Scores retrieval, citation accuracy, "not covered" replies and prompt-injection resistance |
 
 ## Quick start
@@ -78,6 +85,17 @@ docker compose up --build
 ```
 
 Open <http://localhost:8000>. Interactive API docs are at <http://localhost:8000/docs>.
+
+### Run it with a local model instead
+
+Sauce can answer with a model running on your own machine through [Ollama](https://ollama.com), with no API key and no document text leaving your computer.
+
+```bash
+ollama pull qwen2.5:7b-instruct
+CITEWISE_PROVIDER=ollama .venv/bin/uvicorn citewise.api:create_app --factory
+```
+
+Any Ollama chat model works through `CITEWISE_MODEL`. In Docker, set `CITEWISE_OLLAMA_URL=http://host.docker.internal:11434` in `.env`. Local models don't have Claude's citations feature, so Sauce labels the passages it sends (`S1`, `S2`…) and turns the model's `[S1]` markers into the same citation chips. Expect slower answers and looser citations than with Claude.
 
 > [!WARNING]
 > Sauce has no login and is built for local, single-user use. Docker publishes it on `127.0.0.1` only. Don't expose it on a public network as is.
@@ -295,6 +313,7 @@ Each retrieved chunk is sent to Claude as its own document, with the [citations 
 | Embeddings | fastembed, `BAAI/bge-small-en-v1.5` | Runs locally, so only one API key is needed |
 | PDF text | pypdf | Per-page extraction with a permissive licence |
 | Answers | Anthropic Python SDK, `claude-opus-5-5` | Streaming and document citations |
+| Local answers (optional) | Ollama, `qwen2.5:7b-instruct` by default, over httpx | No API key, and documents stay on your machine |
 | Interface | three.js 0.170 in plain JavaScript modules | Cel-shaded 3D with no build step |
 | Packaging | Docker, Docker Compose | One-command start |
 
@@ -342,8 +361,10 @@ curl -N http://localhost:8000/chat \
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | None, required | Your API key |
-| `CITEWISE_MODEL` | `claude-opus-5-5` | Claude model for answers and follow-up rewrites |
+| `CITEWISE_PROVIDER` | `anthropic` | Where answers come from: `anthropic` or `ollama` |
+| `ANTHROPIC_API_KEY` | None | Your API key. Required for `anthropic` |
+| `CITEWISE_OLLAMA_URL` | `http://localhost:11434` | Your Ollama server, for `ollama` |
+| `CITEWISE_MODEL` | `claude-opus-5-5`, or `qwen2.5:7b-instruct` for `ollama` | Model for answers and follow-up rewrites |
 | `CITEWISE_DB` | `citewise.db` (`/data/citewise.db` in Docker) | SQLite file path. Leave it unset in Docker |
 | `CITEWISE_EMBEDDING_MODEL` | `BAAI/bge-small-en-v1.5` | Local embedding model. Changing it requires re-uploading documents |
 | `CITEWISE_MIN_SIMILARITY` | `0.25` | With no keyword match, a best similarity below this returns "not covered" without calling the model |
@@ -369,9 +390,10 @@ curl -N http://localhost:8000/chat \
 | Scanned or password-protected PDF | Rejected with a clear message, and nothing is saved |
 | Failure while indexing | The transaction rolls back |
 | Rate limit or network error | Retried with backoff by the SDK, then reported |
-| Failure partway through a reply | The billboard shows the error and keeps the text already received |
+| Failure partway through a reply | The answer window shows the error and keeps the text already received |
 | Model declines a request | Retried on a fallback model, then reported if still declined |
 | Missing API key | The app stops at startup and says what to set |
+| Ollama not running, or the model not pulled | The answer window says how to start Ollama or which `ollama pull` to run |
 
 ## Project structure
 
@@ -431,10 +453,11 @@ The suite asks 21 questions over the documents in [`evals/docs`](evals/docs), wi
 
 | Check | Status |
 |---|---|
-| Unit tests | ✅ 76 passing |
+| Unit tests | ✅ 87 passing |
 | Local embedding model | ✅ Checked with the real model |
 | 3D interface: upload, tower building, demolish, asking, citations, errors, phone layout | ✅ Checked in a browser, with the answer stream faked in the test tab |
 | Answers from the live Claude API | ⏳ Not yet run |
+| Answers from a local Ollama model | ✅ Checked with `qwen2.5:7b-instruct`: cited answers, follow-ups and "not covered" |
 | Eval suite results | ⏳ Not yet run |
 | Docker build | ⏳ Not yet confirmed |
 
@@ -449,4 +472,4 @@ The suite asks 21 questions over the documents in [`evals/docs`](evals/docs), wi
 | Citation quotes | A quote shows the whole retrieved passage, up to about 1,700 characters, not a single sentence |
 | Scale | Vector search scans every stored vector, which suits one user's documents, not a large shared corpus |
 | Browser | Needs WebGL, and loads three.js and fonts from public CDNs |
-| City size | Up to 60 document towers are shown. More are indexed but not drawn |
+| City size | Up to 54 document buildings are shown. More are indexed but not drawn |
