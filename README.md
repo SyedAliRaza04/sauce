@@ -2,7 +2,7 @@
 
 # Sauce
 
-**Ask questions about your documents inside an interactive 3D city. Get answers that cite the source page.**
+**Chat with your documents inside a 3D cartoon city. Every answer shows you the page it came from.**
 
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.162-009688?logo=fastapi&logoColor=white)
@@ -10,7 +10,7 @@
 ![Claude API](https://img.shields.io/badge/Claude-Citations%20API-D97757)
 ![three.js](https://img.shields.io/badge/three.js-0.170-000000?logo=threedotjs&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
-![Unit tests](https://img.shields.io/badge/unit%20tests-87%20passing-2E7D32)
+![Unit tests](https://img.shields.io/badge/unit%20tests-96%20passing-2E7D32)
 
 [The city](#the-city) · [Features](#features) · [Quick start](#quick-start) · [Architecture](#architecture) · [Code map](https://gitdiagram.com/SyedAliRaza04/citewise) · [API](#api-reference) · [Security](#security-model) · [Project status](#project-status)
 
@@ -20,13 +20,21 @@
 
 </div>
 
-## Overview
+## What is Sauce?
 
-Sauce is a retrieval-augmented generation (RAG) chatbot for your own files. Upload a PDF, TXT or Markdown file, ask a question, and get a streamed answer with a citation for each claim. Click a citation to see the document, the page and the source passage. If the documents don't cover the question, Sauce says so instead of guessing.
+Sauce answers questions about your own files. Give it a PDF, a text file or some Markdown notes, ask something in plain English, and it writes an answer with a link to the exact page and passage behind it. If your files don't cover the question, it's told to say so instead of guessing.
 
-The interface is an interactive, cel-shaded 3D city. It's laid out as one road with three stops: the **Ask** tower, where you start, the **Upload** depot, and **Answer Avenue**, where every question builds a new building with the answer in its window. Your documents become buildings in the library district behind the depot. The name comes from the slang “what's the sauce?”, meaning “what's your source?”.
+Instead of a chat window, you get a small 3D city:
 
-The retrieval pipeline is written directly in this repo, with no LLM framework. It runs in one container, stores everything in one SQLite file, and needs one API key.
+- **Your documents are buildings.** Each file you upload rises as a new one.
+- **Your questions build things too.** Ask at the tower, and a light runs down the road and puts up a building with the answer in its window.
+- **Sources are places you can visit.** Click a citation and the camera flies to that document's building and shows you the quote.
+
+The name comes from the slang “what's the sauce?”, meaning “where did you get that?”.
+
+Under the hood, it's a small Python app that keeps everything in one SQLite file. The search and citation code is written from scratch in this repo, with no LLM framework. Answers can come from Claude, NVIDIA's free Nemotron model, or a model running on your own computer.
+
+Sauce is a personal project, designed and built by [Ali Raza](https://github.com/SyedAliRaza04).
 
 ## The city
 
@@ -65,7 +73,7 @@ Keys: `1` or `/` for Ask, `2` for Upload, `3` for the latest answer, and `Escape
 | | Rank fusion | Reciprocal rank fusion merges the two rankings |
 | | Local embeddings | `BAAI/bge-small-en-v1.5` runs on your machine through ONNX, with no embedding API |
 | **Answers** | Streaming | Replies arrive over server-sent events |
-| | Claude or a local model | Answers come from Claude, or from a local Ollama model with no API key |
+| | Claude, NVIDIA or a local model | Answers come from Claude, NVIDIA's free Nemotron endpoint, or a local Ollama model |
 | | Verifiable citations | Page numbers come from Sauce's own records, not from model text |
 | | Follow-up questions | Follow-ups are rewritten to stand alone before searching |
 | | "Not covered" replies | With no relevant match, Sauce says so and skips the model call |
@@ -89,6 +97,17 @@ docker compose up --build
 ```
 
 Open <http://localhost:8000>. Interactive API docs are at <http://localhost:8000/docs>.
+
+### Run it with NVIDIA's free Nemotron model
+
+Get a free key at [build.nvidia.com](https://build.nvidia.com), then put these two lines in `.env`:
+
+```bash
+CITEWISE_PROVIDER=nvidia
+NVIDIA_API_KEY=nvapi-...
+```
+
+Start Sauce as usual with `--env-file .env`. Answers come from `nvidia/nemotron-3.5-super-vl-120b-a12b`; any chat model on build.nvidia.com works through `CITEWISE_MODEL`. The passages for each question are sent to NVIDIA, and the free endpoint is rate limited. Citations use the same `[S1]` markers as local models (below).
 
 ### Run it with a local model instead
 
@@ -317,6 +336,7 @@ Each retrieved chunk is sent to Claude as its own document, with the [citations 
 | Embeddings | fastembed, `BAAI/bge-small-en-v1.5` | Runs locally, so only one API key is needed |
 | PDF text | pypdf | Per-page extraction with a permissive licence |
 | Answers | Anthropic Python SDK, `claude-opus-5-5` | Streaming and document citations |
+| Hosted answers (optional) | NVIDIA API, `nemotron-3.5-super-vl-120b-a12b` by default, over httpx | A free key, no GPU needed |
 | Local answers (optional) | Ollama, `qwen2.5:7b-instruct` by default, over httpx | No API key, and documents stay on your machine |
 | Interface | three.js 0.170 in plain JavaScript modules | Cel-shaded 3D with no build step |
 | Packaging | Docker, Docker Compose | One-command start |
@@ -365,10 +385,11 @@ curl -N http://localhost:8000/chat \
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `CITEWISE_PROVIDER` | `anthropic` | Where answers come from: `anthropic` or `ollama` |
+| `CITEWISE_PROVIDER` | `anthropic` | Where answers come from: `anthropic`, `nvidia` or `ollama` |
 | `ANTHROPIC_API_KEY` | None | Your API key. Required for `anthropic` |
+| `NVIDIA_API_KEY` | None | Your NVIDIA key. Required for `nvidia` |
 | `CITEWISE_OLLAMA_URL` | `http://localhost:11434` | Your Ollama server, for `ollama` |
-| `CITEWISE_MODEL` | `claude-opus-5-5`, or `qwen2.5:7b-instruct` for `ollama` | Model for answers and follow-up rewrites |
+| `CITEWISE_MODEL` | `claude-opus-5-5`; `nvidia/nemotron-3.5-super-vl-120b-a12b` for `nvidia`; `qwen2.5:7b-instruct` for `ollama` | Model for answers and follow-up rewrites |
 | `CITEWISE_DB` | `citewise.db` (`/data/citewise.db` in Docker) | SQLite file path. Leave it unset in Docker |
 | `CITEWISE_EMBEDDING_MODEL` | `BAAI/bge-small-en-v1.5` | Local embedding model. Changing it requires re-uploading documents |
 | `CITEWISE_MIN_SIMILARITY` | `0.25` | With no keyword match, a best similarity below this returns "not covered" without calling the model |
@@ -397,6 +418,7 @@ curl -N http://localhost:8000/chat \
 | Failure partway through a reply | The answer window shows the error and keeps the text already received |
 | Model declines a request | Retried on a fallback model, then reported if still declined |
 | Missing API key | The app stops at startup and says what to set |
+| NVIDIA key rejected, rate limit, or unknown model | The answer window names the setting to fix |
 | Ollama not running, or the model not pulled | The answer window says how to start Ollama or which `ollama pull` to run |
 
 ## Project structure
@@ -457,10 +479,11 @@ The suite asks 21 questions over the documents in [`evals/docs`](evals/docs), wi
 
 | Check | Status |
 |---|---|
-| Unit tests | ✅ 87 passing |
+| Unit tests | ✅ 96 passing |
 | Local embedding model | ✅ Checked with the real model |
 | 3D interface: upload, document buildings, demolish, asking, answer buildings, citations, errors, phone layout | ✅ Checked in a browser, with real answers from a local model |
 | Answers from the live Claude API | ⏳ Not yet run |
+| Answers from NVIDIA's Nemotron endpoint | ✅ Checked with `nemotron-3.5-super-vl-120b-a12b`: cited answers, follow-ups and "not covered" |
 | Answers from a local Ollama model | ✅ Checked with `qwen2.5:7b-instruct`: cited answers, follow-ups and "not covered" |
 | Eval suite results | ⏳ Not yet run |
 | Docker build | ⏳ Not yet confirmed |

@@ -2,6 +2,8 @@ import os
 from dataclasses import dataclass
 
 OLLAMA_DEFAULT_MODEL = "qwen2.5:7b-instruct"
+NVIDIA_DEFAULT_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+NVIDIA_URL = "https://integrate.api.nvidia.com/v1"
 
 
 @dataclass(frozen=True)
@@ -16,7 +18,7 @@ class Settings:
     @classmethod
     def from_env(cls) -> "Settings":
         provider = os.environ.get("CITEWISE_PROVIDER", cls.provider).strip().lower()
-        default_model = OLLAMA_DEFAULT_MODEL if provider == "ollama" else cls.model
+        default_model = {"ollama": OLLAMA_DEFAULT_MODEL, "nvidia": NVIDIA_DEFAULT_MODEL}.get(provider, cls.model)
         return cls(
             db_path=os.environ.get("CITEWISE_DB", cls.db_path),
             model=os.environ.get("CITEWISE_MODEL", default_model),

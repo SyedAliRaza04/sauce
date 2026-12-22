@@ -15,7 +15,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from citewise.answer import answer_question
 from citewise.chunking import chunk_pages
-from citewise.config import Settings
+from citewise.config import NVIDIA_URL, Settings
 from citewise.embed import FastEmbedder
 from citewise.ingest import MAX_BYTES, FileTooLarge, IngestError, read_pages
 from citewise.store import Store
@@ -37,10 +37,15 @@ def _build_client(settings: Settings):
     if settings.provider == "ollama":
         # Local models can take a while to load on the first request.
         return httpx.AsyncClient(base_url=settings.ollama_url, timeout=httpx.Timeout(300, connect=5))
+    if settings.provider == "nvidia":
+        key = os.environ.get("NVIDIA_API_KEY")
+        if not key:
+            raise SystemExit("NVIDIA_API_KEY is not set. Add it to .env (get one at build.nvidia.com).")
+        return httpx.AsyncClient(base_url=NVIDIA_URL, headers={"Authorization": f"Bearer {key}"}, timeout=httpx.Timeout(300, connect=10))
     if settings.provider != "anthropic":
-        raise SystemExit(f"CITEWISE_PROVIDER must be anthropic or ollama, not {settings.provider!r}.")
+        raise SystemExit(f"CITEWISE_PROVIDER must be anthropic, nvidia or ollama, not {settings.provider!r}.")
     if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
-        raise SystemExit("ANTHROPIC_API_KEY is not set. Copy .env.example to .env and add your key, or set CITEWISE_PROVIDER=ollama.")
+        raise SystemExit("ANTHROPIC_API_KEY is not set. Copy .env.example to .env and add your key, or set CITEWISE_PROVIDER=nvidia or ollama.")
     return anthropic.AsyncAnthropic(max_retries=4)
 
 

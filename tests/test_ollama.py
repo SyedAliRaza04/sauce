@@ -78,7 +78,7 @@ def test_request_numbers_passages_and_uses_the_model(store, embedder, two_docs):
     assert "square brackets" in body["messages"][0]["content"]
     user = body["messages"][-1]["content"]
     assert "[S1] (constitution.pdf, page" in user and "[S2] (constitution.pdf, page" in user
-    assert user.endswith("Question: how old must the president be")
+    assert "Question: how old must the president be" in user and user.endswith("like [S1].")
 
 
 def test_follow_up_is_rewritten_without_streaming(store, embedder, two_docs):
